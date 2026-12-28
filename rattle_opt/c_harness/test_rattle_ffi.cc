@@ -19,7 +19,7 @@ void tree_sitter_rsx_external_scanner_deserialize(void *payload, const char *buf
 bool tree_sitter_rsx_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols);
 }
 
-static const uint64_t TAG_KEYS[123] = {
+static const uint64_t FFI_TAG_KEYS[123] = {
   0x0000000000000041ULL, 0x0000000000000042ULL, 0x0000000000000049ULL,
   0x0000000000000050ULL, 0x0000000000000051ULL, 0x0000000000000053ULL,
   0x0000000000000055ULL, 0x0000000000004252ULL, 0x0000000000004444ULL,
@@ -63,7 +63,7 @@ static const uint64_t TAG_KEYS[123] = {
   0x50524f4752455353ULL, 0x54454d504c415445ULL, 0x5445585441524541ULL,
 };
 
-static const uint8_t TAG_VALS[123] = {
+static const uint8_t FFI_TAG_VALS[123] = {
   A, B, I, P, Q, S, U,
   BR, DD, DL, DT, EM, H1, H2, H3, H4, H5, H6, HR, LI, OL, RB, RP, RT, TD, TH, TR, UL,
   BDI, BDO, COL, DEL, DFN, DIV, IMG, INS, KBD, MAP, NAV, PRE, RTC, SUB, SUP, SVG, VAR, WBR,
@@ -74,7 +74,7 @@ static const uint8_t TAG_VALS[123] = {
   BASEFONT, COLGROUP, DATALIST, FIELDSET, MENUITEM, NOSCRIPT, OPTGROUP, PROGRESS, TEMPLATE, TEXTAREA,
 };
 
-static const uint8_t TAG_OFFSETS[10] = {0, 0, 7, 28, 46, 67, 85, 103, 113, 123};
+static const uint8_t FFI_TAG_OFFSETS[10] = {0, 0, 7, 28, 46, 67, 85, 103, 113, 123};
 
 static uint8_t rattle_tag_lookup(const std::string &name, bool use_opt) {
   size_t len = name.size();
@@ -88,11 +88,11 @@ static uint8_t rattle_tag_lookup(const std::string &name, bool use_opt) {
   uint64_t k = use_opt
     ? ts_rsx_rattle_pack_u64_be_opt(bs, len)
     : ts_rsx_rattle_pack_u64_be_base(bs, len);
-  size_t lo = TAG_OFFSETS[len];
-  size_t hi = TAG_OFFSETS[len + 1];
+  size_t lo = FFI_TAG_OFFSETS[len];
+  size_t hi = FFI_TAG_OFFSETS[len + 1];
   return use_opt
-    ? ts_rsx_rattle_lookup_u64_range_opt(TAG_KEYS, 123, TAG_VALS, 123, lo, hi, k, CUSTOM)
-    : ts_rsx_rattle_lookup_u64_range_base(TAG_KEYS, 123, TAG_VALS, 123, lo, hi, k, CUSTOM);
+    ? ts_rsx_rattle_lookup_u64_range_opt(FFI_TAG_KEYS, 123, FFI_TAG_VALS, 123, lo, hi, k, CUSTOM)
+    : ts_rsx_rattle_lookup_u64_range_base(FFI_TAG_KEYS, 123, FFI_TAG_VALS, 123, lo, hi, k, CUSTOM);
 }
 
 int main() {

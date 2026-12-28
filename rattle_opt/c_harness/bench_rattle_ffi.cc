@@ -10,7 +10,7 @@
 #include "tag.h"
 #include "tree_sitter_rsx_rattle.h"
 
-static const uint64_t TAG_KEYS[123] = {
+static const uint64_t FFI_TAG_KEYS[123] = {
   0x0000000000000041ULL, 0x0000000000000042ULL, 0x0000000000000049ULL,
   0x0000000000000050ULL, 0x0000000000000051ULL, 0x0000000000000053ULL,
   0x0000000000000055ULL, 0x0000000000004252ULL, 0x0000000000004444ULL,
@@ -54,7 +54,7 @@ static const uint64_t TAG_KEYS[123] = {
   0x50524f4752455353ULL, 0x54454d504c415445ULL, 0x5445585441524541ULL,
 };
 
-static const uint8_t TAG_VALS[123] = {
+static const uint8_t FFI_TAG_VALS[123] = {
   A, B, I, P, Q, S, U,
   BR, DD, DL, DT, EM, H1, H2, H3, H4, H5, H6, HR, LI, OL, RB, RP, RT, TD, TH, TR, UL,
   BDI, BDO, COL, DEL, DFN, DIV, IMG, INS, KBD, MAP, NAV, PRE, RTC, SUB, SUP, SVG, VAR, WBR,
@@ -65,7 +65,7 @@ static const uint8_t TAG_VALS[123] = {
   BASEFONT, COLGROUP, DATALIST, FIELDSET, MENUITEM, NOSCRIPT, OPTGROUP, PROGRESS, TEMPLATE, TEXTAREA,
 };
 
-static const uint8_t TAG_OFFSETS[10] = {0, 0, 7, 28, 46, 67, 85, 103, 113, 123};
+static const uint8_t FFI_TAG_OFFSETS[10] = {0, 0, 7, 28, 46, 67, 85, 103, 113, 123};
 
 static double now_ns() {
   timespec ts;
@@ -121,7 +121,7 @@ int main() {
             uint64_t k = ts_rsx_rattle_pack_u64_be_base(
                 reinterpret_cast<const uint8_t *>(wstrings[i].data()), len);
             ty = ts_rsx_rattle_lookup_u64_range_base(
-                TAG_KEYS, 123, TAG_VALS, 123, TAG_OFFSETS[len], TAG_OFFSETS[len + 1], k, CUSTOM);
+                FFI_TAG_KEYS, 123, FFI_TAG_VALS, 123, FFI_TAG_OFFSETS[len], FFI_TAG_OFFSETS[len + 1], k, CUSTOM);
           } else if (len == 10 && std::memcmp(wstrings[i].data(), "BLOCKQUOTE", 10) == 0) {
             ty = BLOCKQUOTE;
           }
@@ -144,7 +144,7 @@ int main() {
             uint64_t k = ts_rsx_rattle_pack_u64_be_opt(
                 reinterpret_cast<const uint8_t *>(wstrings[i].data()), len);
             ty = ts_rsx_rattle_lookup_u64_range_opt(
-                TAG_KEYS, 123, TAG_VALS, 123, TAG_OFFSETS[len], TAG_OFFSETS[len + 1], k, CUSTOM);
+                FFI_TAG_KEYS, 123, FFI_TAG_VALS, 123, FFI_TAG_OFFSETS[len], FFI_TAG_OFFSETS[len + 1], k, CUSTOM);
           } else if (len == 10 && std::memcmp(wstrings[i].data(), "BLOCKQUOTE", 10) == 0) {
             ty = BLOCKQUOTE;
           }

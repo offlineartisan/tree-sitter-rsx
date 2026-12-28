@@ -90,21 +90,21 @@ def main():
 
     if "--verify-cpp" in sys.argv:
         cpp_text = tag_h.read_text()
-        assert f"0x{p_lo:016x}ULL" in cpp_text.lower(), "P_DISALLOWED_LO mismatch"
-        assert f"0x{p_hi:016x}ULL" in cpp_text.lower(), "P_DISALLOWED_HI mismatch"
+        assert f"0x{p_lo:016x}ull" in cpp_text.lower(), "P_DISALLOWED_LO mismatch"
+        assert f"0x{p_hi:016x}ull" in cpp_text.lower(), "P_DISALLOWED_HI mismatch"
         for k, name, val in zip(flat_keys, flat_names, flat_vals):
-            needle = f"0x{k:016x}ULL"
+            needle = f"0x{k:016x}ull"
             assert needle in cpp_text.lower(), f"Missing key {needle} for {name}"
         print(f"OK: verified {len(flat_keys)} packed keys + {len(len10)} len-10 tags + P masks in {tag_h}")
         return
 
-    print(f"// P_DISALLOWED_LO = 0x{p_lo:016x}ULL")
-    print(f"// P_DISALLOWED_HI = 0x{p_hi:016x}ULL")
+    print(f"// P_DISALLOWED_LO = 0x{p_lo:016x}ull")
+    print(f"// P_DISALLOWED_HI = 0x{p_hi:016x}ull")
     print(f"// offsets[0..9] = {offsets}")
     print(f"// total len<=8 = {len(flat_keys)}, len==10 = {len10}")
     print("\n// C++ TAG_KEYS[123]:")
     for i, (k, name, val) in enumerate(zip(flat_keys, flat_names, flat_vals)):
-        print(f"  0x{k:016x}ULL, // [{i:3d}] {name} = {val}")
+        print(f"  0x{k:016x}ull, // [{i:3d}] {name} = {val}")
     print("\n// C++ TAG_VALS[123]:")
     for i, (k, name, val) in enumerate(zip(flat_keys, flat_names, flat_vals)):
         print(f"  {name}, // [{i:3d}] {val}")

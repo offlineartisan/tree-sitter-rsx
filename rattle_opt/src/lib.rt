@@ -1,0 +1,97 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI bridge exporting proved baseline (`tree_sitter_rsx_base`) and optimized
+//! (`tree_sitter_rsx_opt`) scanner kernels for `tree-sitter-rsx`.
+
+ghost {
+    from Rattle.tree_sitter_rsx_base.specs use
+        LookupRangeSpec, StrictlySortedRange, ascii_tag_upper_spec, can_contain_spec, pack_be_spec
+};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_can_contain_base(parent: u8, child: u8) -> u8
+    requires { (parent < 127) × (child < 127) }
+    ensures { result ≡ cond (can_contain_spec parent child) 1 0 }
+{
+    tree_sitter_rsx_base::can_contain_base(parent, child)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_can_contain_opt(parent: u8, child: u8) -> u8
+    requires { (parent < 127) × (child < 127) }
+    ensures { result ≡ cond (can_contain_spec parent child) 1 0 }
+{
+    tree_sitter_rsx_opt::can_contain_opt(parent, child)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_ascii_tag_upper_base(c: u32) -> u32
+    requires { c < 128 }
+    ensures { result ≡ ascii_tag_upper_spec c }
+{
+    tree_sitter_rsx_base::ascii_tag_upper_base(c)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_ascii_tag_upper_opt(c: u32) -> u32
+    requires { c < 128 }
+    ensures { result ≡ ascii_tag_upper_spec c }
+{
+    tree_sitter_rsx_opt::ascii_tag_upper_opt(c)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_pack_u64_be_base(bs: &[u8]) -> u64
+    requires { (1 ≤ length bs.now) × (length bs.now ≤ 8) }
+    ensures { result ≡ pack_be_spec bs.now }
+{
+    tree_sitter_rsx_base::pack_u64_be_base(bs)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_pack_u64_be_opt(bs: &[u8]) -> u64
+    requires { (1 ≤ length bs.now) × (length bs.now ≤ 8) }
+    ensures { result ≡ pack_be_spec bs.now }
+{
+    tree_sitter_rsx_opt::pack_u64_be_opt(bs)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_lookup_u64_range_base(
+    keys: &[u64],
+    vals: &[u8],
+    lo: usize,
+    hi: usize,
+    key: u64,
+    default_val: u8,
+) -> u8
+    requires {
+        (lo ≤ hi)
+        × (hi ≤ length keys.now)
+        × (length vals.now ≡ length keys.now)
+    }
+    ensures { LookupRangeSpec keys.now vals.now lo hi key default_val result }
+{
+    tree_sitter_rsx_base::lookup_u64_range_base(keys, vals, lo, hi, key, default_val)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ts_rsx_rattle_lookup_u64_range_opt(
+    keys: &[u64],
+    vals: &[u8],
+    lo: usize,
+    hi: usize,
+    key: u64,
+    default_val: u8,
+) -> u8
+    requires {
+        (lo ≤ hi)
+        × (hi ≤ length keys.now)
+        × (length vals.now ≡ length keys.now)
+        × StrictlySortedRange keys.now lo hi
+    }
+    ensures { LookupRangeSpec keys.now vals.now lo hi key default_val result }
+{
+    tree_sitter_rsx_opt::lookup_u64_range_opt(keys, vals, lo, hi, key, default_val)
+}

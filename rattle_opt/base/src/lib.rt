@@ -1,0 +1,141 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Baseline reference kernels modeling upstream `tree-sitter-rsx` (`src/tag.h` & `src/scanner.cc`).
+
+const COL: u8 = 5;
+const COLGROUP: u8 = 40;
+const DD: u8 = 43;
+const DT: u8 = 50;
+const LI: u8 = 73;
+const OPTGROUP: u8 = 84;
+const P: u8 = 87;
+const RB: u8 = 92;
+const RP: u8 = 93;
+const RT: u8 = 94;
+const TD: u8 = 113;
+const TH: u8 = 117;
+const TR: u8 = 121;
+
+const P_DISALLOWED: [u8; 26] = [
+    26, 27, 28, 33, 45, 48, 49, 52, 53, 54, 55, 56, 57,
+    58, 59, 60, 61, 62, 64, 9, 74, 80, 83, 87, 89, 100,
+];
+
+/// Upstream linear scan over `TAG_TYPES_NOT_ALLOWED_IN_PARAGRAPHS`.
+pub fn in_p_disallowed_base(child: u8) -> bool
+    ensures { result ≡ specs.in_p_disallowed child }
+{
+    let mut i: usize = 0;
+    while i < 26 {
+        if P_DISALLOWED[i] == child {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Upstream `Tag::can_contain(parent, child)` logic.
+pub fn can_contain_base(parent: u8, child: u8) -> u8
+    requires { (parent < 127) × (child < 127) }
+    ensures { result ≡ cond (specs.can_contain_spec parent child) 1 0 }
+{
+    let ok = match parent {
+        LI => child != LI,
+        DT | DD => child != DT && child != DD,
+        P => !in_p_disallowed_base(child),
+        COLGROUP => child == COL,
+        RB | RT | RP => child != RB && child != RT && child != RP,
+        OPTGROUP => child != OPTGROUP,
+        TR => child != TR,
+        TD | TH => child != TD && child != TH && child != TR,
+        _ => true,
+    };
+    if ok { 1 } else { 0 }
+}
+
+/// Upstream ASCII tag-name character classification and uppercasing.
+pub fn ascii_tag_upper_base(c: u32) -> u32
+    requires { c < 128 }
+    ensures { result ≡ specs.ascii_tag_upper_spec c }
+{
+    if c >= 97 && c <= 122 {
+        c - 32
+    } else if (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c == 45 || c == 58 {
+        c
+    } else {
+        0
+    }
+}
+
+/// Big-endian packing of 1..=8 bytes into a single u64 key.
+pub fn pack_u64_be_base(bs: &[u8]) -> u64
+    requires { (1 ≤ length bs.now) × (length bs.now ≤ 8) }
+    ensures { result ≡ specs.pack_be_spec bs.now }
+{
+    let mut acc: u64 = 0;
+    let mut i: usize = 0;
+    while i < bs.len() {
+        acc = (acc << 8) + (bs[i] as u64);
+        i += 1;
+    }
+    acc
+}
+
+/// Baseline linear scan lookup in `keys[lo..hi]`.
+pub fn lookup_u64_range_base(
+    keys: &[u64],
+    vals: &[u8],
+    lo: usize,
+    hi: usize,
+    key: u64,
+    default_val: u8,
+) -> u8
+    requires {
+        (lo ≤ hi)
+        × (hi ≤ length keys.now)
+        × (length vals.now ≡ length keys.now)
+    }
+    ensures { specs.LookupRangeSpec keys.now vals.now lo hi key default_val result }
+{
+    let mut i: usize = lo;
+    while i < hi {
+        if keys[i] == key {
+            return vals[i];
+        }
+        i += 1;
+    }
+    default_val
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_can_contain_base() {
+        assert_eq!(can_contain_base(P, 48), 0); // DIV in P -> false
+        assert_eq!(can_contain_base(P, 104), 1); // SPAN in P -> true
+        assert_eq!(can_contain_base(LI, LI), 0);
+        assert_eq!(can_contain_base(COLGROUP, COL), 1);
+    }
+
+    #[test]
+    fn test_ascii_tag_upper_base() {
+        assert_eq!(ascii_tag_upper_base(b'a' as u32), b'A' as u32);
+        assert_eq!(ascii_tag_upper_base(b'Z' as u32), b'Z' as u32);
+        assert_eq!(ascii_tag_upper_base(b'-' as u32), b'-' as u32);
+        assert_eq!(ascii_tag_upper_base(b' ' as u32), 0);
+    }
+
+    #[test]
+    fn test_pack_and_lookup_base() {
+        let k = pack_u64_be_base(b"DIV");
+        assert_eq!(k, 0x444956);
+        let keys = [0x41u64, 0x42, 0x444956];
+        let vals = [24u8, 30, 48];
+        assert_eq!(lookup_u64_range_base(&keys, &vals, 0, 3, 0x444956, 126), 48);
+        assert_eq!(lookup_u64_range_base(&keys, &vals, 0, 3, 0x9999, 126), 126);
+    }
+}

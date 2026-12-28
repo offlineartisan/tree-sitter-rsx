@@ -1,0 +1,105 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.dsp_core.specs.SortSearch use IsFirstMatch, SortedU32, first_match_idx
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, ltb, not, take, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.List use get_elem?, get_or
+
+-- Exact TagType discriminants from upstream src/tag.h
+abbrev pub TAG_COL : ℕ
+TAG_COL = 5
+
+abbrev pub TAG_COLGROUP : ℕ
+TAG_COLGROUP = 40
+
+abbrev pub TAG_DD : ℕ
+TAG_DD = 43
+
+abbrev pub TAG_DT : ℕ
+TAG_DT = 50
+
+abbrev pub TAG_LI : ℕ
+TAG_LI = 73
+
+abbrev pub TAG_OPTGROUP : ℕ
+TAG_OPTGROUP = 84
+
+abbrev pub TAG_P : ℕ
+TAG_P = 87
+
+abbrev pub TAG_RB : ℕ
+TAG_RB = 92
+
+abbrev pub TAG_RP : ℕ
+TAG_RP = 93
+
+abbrev pub TAG_RT : ℕ
+TAG_RT = 94
+
+abbrev pub TAG_TD : ℕ
+TAG_TD = 113
+
+abbrev pub TAG_TH : ℕ
+TAG_TH = 117
+
+abbrev pub TAG_TR : ℕ
+TAG_TR = 121
+
+abbrev pub TAG_CUSTOM : ℕ
+TAG_CUSTOM = 126
+
+abbrev pub P_DISALLOWED_LIST : List ℕ
+P_DISALLOWED_LIST =
+    [ 26, 27, 28, 33, 45, 48, 49, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 9, 74, 80, 83, 87, 89, 100 ]
+
+abbrev pub list_contains : List ℕ → ℕ → Bool
+list_contains [] _ = false
+list_contains (x ∷ xs) v = cond (eqb x v) true (list_contains xs v)
+
+abbrev pub in_p_disallowed : ℕ → Bool
+in_p_disallowed child = list_contains P_DISALLOWED_LIST child
+
+abbrev pub can_contain_spec : ℕ → ℕ → Bool
+can_contain_spec parent child =
+    cond (eqb parent TAG_LI) (not (eqb child TAG_LI))
+    (cond (eqb parent TAG_DT || eqb parent TAG_DD) (not (eqb child TAG_DT) && not (eqb child TAG_DD))
+    (cond (eqb parent TAG_P) (not (in_p_disallowed child))
+    (cond (eqb parent TAG_COLGROUP) (eqb child TAG_COL)
+    (cond (eqb parent TAG_RB || eqb parent TAG_RT || eqb parent TAG_RP)
+      (not (eqb child TAG_RB) && not (eqb child TAG_RT) && not (eqb child TAG_RP))
+    (cond (eqb parent TAG_OPTGROUP) (not (eqb child TAG_OPTGROUP))
+    (cond (eqb parent TAG_TR) (not (eqb child TAG_TR))
+    (cond (eqb parent TAG_TD || eqb parent TAG_TH)
+      (not (eqb child TAG_TD) && not (eqb child TAG_TH) && not (eqb child TAG_TR))
+    true)))))))
+
+-- ASCII tag character classification and uppercasing (matches C-locale iswalnum || '-' || ':' + towupper)
+abbrev pub is_ascii_lower : ℕ → Bool
+is_ascii_lower c = not (ltb c 97) && ltb c 123
+
+abbrev pub is_ascii_upper : ℕ → Bool
+is_ascii_upper c = not (ltb c 65) && ltb c 91
+
+abbrev pub is_ascii_digit : ℕ → Bool
+is_ascii_digit c = not (ltb c 48) && ltb c 58
+
+abbrev pub ascii_tag_upper_spec : ℕ → ℕ
+ascii_tag_upper_spec c =
+    cond (is_ascii_lower c) (c - 32)
+    (cond (is_ascii_upper c || is_ascii_digit c || eqb c 45 || eqb c 58) c 0)
+
+-- Big-endian u64 packing of a byte slice (up to 8 bytes)
+abbrev pub pack_be_acc : ℕ → List ℕ → ℕ
+pack_be_acc acc [] = acc
+pack_be_acc acc (b ∷ rest) = pack_be_acc (acc * 256 + b) rest
+
+abbrev pub pack_be_spec : List ℕ → ℕ
+pack_be_spec bs = pack_be_acc 0 bs
+
+-- Strictly sorted range predicate & range lookup specification
+abbrev pub StrictlySortedRange : List ℕ → ℕ → ℕ → Type 0
+StrictlySortedRange xs lo hi =
+    (p q : ℕ) → lo ≤ p → p < q → q < hi → get_or xs p 0 < get_or xs q 0
+
+abbrev pub LookupRangeSpec : List ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+LookupRangeSpec keys vals lo hi key def res =
+    (((i : ℕ) × (lo ≤ i) × (i < hi) × (get_or keys i 0 ≡ key) × (res ≡ get_or vals i 0))
+    ⊎ (((i : ℕ) → lo ≤ i → i < hi → get_or keys i 0 ≢ key) × (res ≡ def)))

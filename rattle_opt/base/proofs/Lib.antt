@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_lists, with_powers
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, drop_next
+from Rattle.tree_sitter_rsx_base.crate.needs use lookup_u64_range_base-returns-then-keys-key-goal
+from RattleGenerated.Prelude use inl, inr, refl
+from native.List use elements, get_elem?-eq-get_or, lengths
+
+pub ruleset default_tactic = (auto, with_elements, with_lists, with_powers, elements, lengths, drop_next, at_bound)
+
+pub lookup_u64_range_base-returns-then-keys-key {𝓁} : lookup_u64_range_base-returns-then-keys-key-goal {𝓁}
+lookup_u64_range_base-returns-then-keys-key known =
+    inl (
+        known.loop-i.i,
+        omega,
+        omega,
+        grind (with_elements, get_elem?-eq-get_or),
+        grind (with_elements, get_elem?-eq-get_or)
+    )

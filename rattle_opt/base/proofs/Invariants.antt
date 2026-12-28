@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.tree_sitter_rsx_base.crate.given use in_p_disallowed_base-given, lookup_u64_range_base-given, pack_u64_be_base-given
+from Rattle.tree_sitter_rsx_base.specs use P_DISALLOWED_LIST, list_contains, pack_be_acc, pack_be_spec
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, ltb, take, true, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌
+from native.List use get_elem?, get_or
+
+abbrev pub in_p_disallowed_base {𝓁} : in_p_disallowed_base-given {𝓁, _}
+in_p_disallowed_base = record {
+  loop-i = λ now.
+    (now.i ≤ 26)
+    × (list_contains (drop now.i P_DISALLOWED_LIST) now.child ≡ list_contains P_DISALLOWED_LIST now.child);
+  loop-i-measure = λ now. 26 - now.i;
+}
+
+abbrev pub pack_u64_be_base {𝓁} : pack_u64_be_base-given {𝓁, _}
+pack_u64_be_base = record {
+  loop-i = λ now.
+    (now.i ≤ length now.bs.now)
+    × (now.acc < 2 ^ (8 * now.i))
+    × (pack_be_acc now.acc (drop now.i now.bs.now) ≡ pack_be_spec now.bs.now);
+  loop-i-measure = λ now. length now.bs - now.i;
+}
+
+abbrev pub lookup_u64_range_base {𝓁} : lookup_u64_range_base-given {𝓁, _}
+lookup_u64_range_base = record {
+  loop-i = λ now.
+    (now.lo ≤ now.i)
+    × (now.i ≤ now.hi)
+    × ((j : ℕ) → now.lo ≤ j → j < now.i → get_or now.keys.now j 0 ≢ now.key);
+  loop-i-measure = λ now. now.hi - now.i;
+}

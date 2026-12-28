@@ -1,0 +1,201 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Optimized proved kernels for `tree-sitter-rsx` (`src/tag.h` & `src/scanner.cc`).
+
+ghost {
+    from Rattle.tree_sitter_rsx_base.specs use
+        LookupRangeSpec, StrictlySortedRange, ascii_tag_upper_spec, can_contain_spec,
+        in_p_disallowed, pack_be_spec
+};
+
+const COL: u8 = 5;
+const COLGROUP: u8 = 40;
+const DD: u8 = 43;
+const DT: u8 = 50;
+const LI: u8 = 73;
+const OPTGROUP: u8 = 84;
+const P: u8 = 87;
+const RB: u8 = 92;
+const RP: u8 = 93;
+const RT: u8 = 94;
+const TD: u8 = 113;
+const TH: u8 = 117;
+const TR: u8 = 121;
+
+// 128-bit bitmask of the 26 TagType indices in TAG_TYPES_NOT_ALLOWED_IN_PARAGRAPHS:
+// [9, 26, 27, 28, 33, 45, 48, 49, 52..62, 64, 74, 80, 83, 87, 89, 100]
+const P_DISALLOWED_LO: u64 = 0x7ff320021c000200;
+const P_DISALLOWED_HI: u64 = 0x0000001002890401;
+
+/// O(1) 128-bit bitmask membership test proved identical to `in_p_disallowed_base`
+/// for all 127 TagType values (0..126).
+pub fn in_p_disallowed_opt(child: u8) -> bool
+    requires { child < 127 }
+    ensures { result ≡ in_p_disallowed child }
+{
+    if child < 64 {
+        ((P_DISALLOWED_LO >> (child as u32)) & 1) != 0
+    } else {
+        ((P_DISALLOWED_HI >> ((child - 64) as u32)) & 1) != 0
+    }
+}
+
+/// O(1) `Tag::can_contain(parent, child)` using the proved bitmask for `P`.
+pub fn can_contain_opt(parent: u8, child: u8) -> u8
+    requires { (parent < 127) × (child < 127) }
+    ensures { result ≡ cond (can_contain_spec parent child) 1 0 }
+{
+    let ok = match parent {
+        LI => child != LI,
+        DT | DD => child != DT && child != DD,
+        P => !in_p_disallowed_opt(child),
+        COLGROUP => child == COL,
+        RB | RT | RP => child != RB && child != RT && child != RP,
+        OPTGROUP => child != OPTGROUP,
+        TR => child != TR,
+        TD | TH => child != TD && child != TH && child != TR,
+        _ => true,
+    };
+    if ok { 1 } else { 0 }
+}
+
+/// Inline ASCII tag character classification and uppercasing (zero locale/libc calls).
+pub fn ascii_tag_upper_opt(c: u32) -> u32
+    requires { c < 128 }
+    ensures { result ≡ ascii_tag_upper_spec c }
+{
+    if c >= 97 && c - 97 < 26 {
+        c - 32
+    } else if (c >= 65 && c - 65 < 26) || (c >= 48 && c - 48 < 10) || c == 45 || c == 58 {
+        c
+    } else {
+        0
+    }
+}
+
+/// Unrolled big-endian packing of 1..=8 bytes into a single `u64` key.
+pub fn pack_u64_be_opt(bs: &[u8]) -> u64
+    requires { (1 ≤ length bs.now) × (length bs.now ≤ 8) }
+    ensures { result ≡ pack_be_spec bs.now }
+{
+    match bs.len() {
+        1 => bs[0] as u64,
+        2 => ((bs[0] as u64) << 8) + (bs[1] as u64),
+        3 => ((bs[0] as u64) << 16) + ((bs[1] as u64) << 8) + (bs[2] as u64),
+        4 => {
+            ((bs[0] as u64) << 24)
+                + ((bs[1] as u64) << 16)
+                + ((bs[2] as u64) << 8)
+                + (bs[3] as u64)
+        }
+        5 => {
+            ((bs[0] as u64) << 32)
+                + ((bs[1] as u64) << 24)
+                + ((bs[2] as u64) << 16)
+                + ((bs[3] as u64) << 8)
+                + (bs[4] as u64)
+        }
+        6 => {
+            ((bs[0] as u64) << 40)
+                + ((bs[1] as u64) << 32)
+                + ((bs[2] as u64) << 24)
+                + ((bs[3] as u64) << 16)
+                + ((bs[4] as u64) << 8)
+                + (bs[5] as u64)
+        }
+        7 => {
+            ((bs[0] as u64) << 48)
+                + ((bs[1] as u64) << 40)
+                + ((bs[2] as u64) << 32)
+                + ((bs[3] as u64) << 24)
+                + ((bs[4] as u64) << 16)
+                + ((bs[5] as u64) << 8)
+                + (bs[6] as u64)
+        }
+        _ => {
+            ((bs[0] as u64) << 56)
+                + ((bs[1] as u64) << 48)
+                + ((bs[2] as u64) << 40)
+                + ((bs[3] as u64) << 32)
+                + ((bs[4] as u64) << 24)
+                + ((bs[5] as u64) << 16)
+                + ((bs[6] as u64) << 8)
+                + (bs[7] as u64)
+        }
+    }
+}
+
+/// Binary search over a strictly sorted subrange `keys[lo..hi]`, proved
+/// exact against `LookupRangeSpec` (matching `lookup_u64_range_base`).
+pub fn lookup_u64_range_opt(
+    keys: &[u64],
+    vals: &[u8],
+    lo: usize,
+    hi: usize,
+    key: u64,
+    default_val: u8,
+) -> u8
+    requires {
+        (lo ≤ hi)
+        × (hi ≤ length keys.now)
+        × (length vals.now ≡ length keys.now)
+        × StrictlySortedRange keys.now lo hi
+    }
+    ensures { LookupRangeSpec keys.now vals.now lo hi key default_val result }
+{
+    let mut l: usize = lo;
+    let mut r: usize = hi;
+    while l < r {
+        let mid: usize = l + ((r - l) >> 1);
+        let k: u64 = keys[mid];
+        if k == key {
+            return vals[mid];
+        } else if k < key {
+            l = mid + 1;
+        } else {
+            r = mid;
+        }
+    }
+    default_val
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_can_contain_parity_all_pairs() {
+        for p in 0u8..127 {
+            for c in 0u8..127 {
+                assert_eq!(
+                    can_contain_opt(p, c),
+                    tree_sitter_rsx_base::can_contain_base(p, c),
+                    "mismatch at parent={p} child={c}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_ascii_tag_upper_parity_all_ascii() {
+        for c in 0u32..128 {
+            assert_eq!(
+                ascii_tag_upper_opt(c),
+                tree_sitter_rsx_base::ascii_tag_upper_base(c),
+                "mismatch at c={c}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_pack_and_lookup_opt() {
+        let keys = [0x41u64, 0x42, 0x49, 0x50, 0x51, 0x53, 0x55];
+        let vals = [24u8, 30, 67, 87, 91, 97, 122];
+        for i in 0..keys.len() {
+            assert_eq!(lookup_u64_range_opt(&keys, &vals, 0, keys.len(), keys[i], 126), vals[i]);
+        }
+        assert_eq!(lookup_u64_range_opt(&keys, &vals, 0, keys.len(), 0x43, 126), 126);
+        assert_eq!(pack_u64_be_opt(b"DIV"), tree_sitter_rsx_base::pack_u64_be_base(b"DIV"));
+    }
+}

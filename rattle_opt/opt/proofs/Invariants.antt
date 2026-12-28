@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.tree_sitter_rsx_opt.crate.given use lookup_u64_range_opt-given
+from RattleGenerated.Prelude use ◌≡◌
+from native.List use get_or
+
+abbrev pub lookup_u64_range_opt {𝓁} : lookup_u64_range_opt-given {𝓁, _}
+lookup_u64_range_opt = record {
+  loop-l = λ now.
+    (now.lo ≤ now.l)
+    × (now.l ≤ now.r)
+    × (now.r ≤ now.hi)
+    × ((j : ℕ) → now.lo ≤ j → j < now.l → get_or now.keys.now j 0 < now.key)
+    × ((j : ℕ) → now.r ≤ j → j < now.hi → now.key < get_or now.keys.now j 0);
+  loop-l-measure = λ now. now.r - now.l;
+}

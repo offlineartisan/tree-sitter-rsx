@@ -1,0 +1,202 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements, with_lists, with_powers
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, drop_next
+from Rattle.tree_sitter_rsx_base.specs use in_p_disallowed, pack_be_acc, pack_be_spec
+from Rattle.tree_sitter_rsx_opt.crate.needs use
+    lookup_u64_range_opt-loop-l-preserved-goal,
+    pack_u64_be_opt-returns-goal
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], bit_and, bit_or, cond, drop, eqb, false, inl, inr, leb, length, ltb, not, refl, take, true, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from native.Bits use bit_laws, digit_laws
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, lengths
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev p_lo : ℕ
+p_lo = 9219748055589323264
+
+abbrev p_hi : ℕ
+p_hi = 68762010625
+
+abbrev mask_disallowed : ℕ → Bool
+mask_disallowed c =
+    cond (ltb c 64)
+      (not (eqb (bit_and (p_lo / 2 ^ c) 1) 0))
+      (not (eqb (bit_and (p_hi / 2 ^ (c - 64)) 1) 0))
+
+abbrev mask_disallowed_mod : ℕ → Bool
+mask_disallowed_mod c =
+    cond (ltb c 64)
+      (not (eqb ((p_lo / 2 ^ c) % 2) 0))
+      (not (eqb ((p_hi / 2 ^ (c - 64)) % 2) 0))
+
+abbrev b2n : Bool → ℕ
+b2n b = cond b 1 0
+
+check_p_mask : ℕ → Bool
+check_p_mask zero = true
+check_p_mask (suc n) = eqb (b2n (mask_disallowed_mod n)) (b2n (in_p_disallowed n)) && check_p_mask n
+
+bool_eq_from_nat : (a b : Bool) → b2n a ≡ b2n b → a ≡ b
+bool_eq_from_nat false false _ = refl
+bool_eq_from_nat true true _ = refl
+bool_eq_from_nat false true h = absurd omega
+bool_eq_from_nat true false h = absurd omega
+
+check_p_mask_sound : (n : ℕ) → check_p_mask n ≡ true → (c : ℕ) → c < n → mask_disallowed_mod c ≡ in_p_disallowed c
+unfolding check_p_mask
+check_p_mask_sound zero _ c lt = absurd omega
+check_p_mask_sound (suc n) h c lt =
+    let cases : (c < n) ⊎ (c ≡ n) = omega in
+    elim cases [
+      inl lt_n ↦ check_p_mask_sound n (grind only (h)) c lt_n
+    | inr eq_n ↦
+        let eq_val : b2n (mask_disallowed_mod n) ≡ b2n (in_p_disallowed n) = grind only (h) in
+        rw eq_n (bool_eq_from_nat (mask_disallowed_mod n) (in_p_disallowed n) eq_val)
+    ]
+
+pub p_mask_exact : (c : ℕ) → c < 127 → mask_disallowed c ≡ in_p_disallowed c
+unfolding check_p_mask
+p_mask_exact c lt =
+    let step : mask_disallowed_mod c ≡ in_p_disallowed c = check_p_mask_sound 127 refl c lt in
+    grind (bit_laws, digit_laws, step)
+
+list_nil_of_len0 : (xs : List ℕ) → length xs ≡ 0 → xs ≡ []
+list_nil_of_len0 [] _ = refl
+list_nil_of_len0 (_ ∷ _) h = absurd omega
+
+drop_nil_of_len : (xs : List ℕ) (n : ℕ) → length xs ≡ n → drop n xs ≡ []
+drop_nil_of_len xs n h = list_nil_of_len0 (drop n xs) (grind (lengths, h))
+
+pub ruleset default_tactic = (auto, with_elements, with_lists, with_powers, elements, lengths, p_mask_exact)
+
+pub pack_u64_be_opt-returns {𝓁} : pack_u64_be_opt-returns-goal {𝓁}
+pack_u64_be_opt-returns known =
+    let bs = known.args.bs.now in
+    elim known.match-len.branch [
+      inl w1 ↦
+        let d0 : bs ≡ w1.element-bs.value ∷ drop 1 bs = drop_next bs 0 w1.element-bs.is in
+        let d1 : drop 1 bs ≡ [] = drop_nil_of_len bs 1 (grind only (w1.in_1.is, known.len.ensures.value)) in
+        let eq : bs ≡ [ w1.element-bs.value ] = grind only (d0, d1) in
+        rw eq (omega (w1.value-is, w1.ranges-bs.value))
+    | inr r1 ↦ elim r1 [
+        inl w2 ↦
+          let d0 : bs ≡ w2.element-bs.value ∷ drop 1 bs = drop_next bs 0 w2.element-bs.is in
+          let d1 : drop 1 bs ≡ w2.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w2.element-bs-2.is in
+          let d2 : drop 2 bs ≡ [] = drop_nil_of_len bs 2 (grind only (w2.in_2.is, known.len.ensures.value)) in
+          let eq : bs ≡ [ w2.element-bs.value, w2.element-bs-2.value ] = grind only (d0, d1, d2) in
+          rw eq (omega (w2.value-is, w2.ranges-bs.value, w2.ranges-bs-2.value))
+      | inr r2 ↦ elim r2 [
+          inl w3 ↦
+            let d0 : bs ≡ w3.element-bs.value ∷ drop 1 bs = drop_next bs 0 w3.element-bs.is in
+            let d1 : drop 1 bs ≡ w3.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w3.element-bs-2.is in
+            let d2 : drop 2 bs ≡ w3.element-bs-3.value ∷ drop 3 bs = drop_next bs 2 w3.element-bs-3.is in
+            let d3 : drop 3 bs ≡ [] = drop_nil_of_len bs 3 (grind only (w3.in_3.is, known.len.ensures.value)) in
+            let eq : bs ≡ [ w3.element-bs.value, w3.element-bs-2.value, w3.element-bs-3.value ] = grind only (d0, d1, d2, d3) in
+            rw eq (omega (w3.value-is, w3.ranges-bs.value, w3.ranges-bs-2.value, w3.ranges-bs-3.value))
+        | inr r3 ↦ elim r3 [
+            inl w4 ↦
+              let d0 : bs ≡ w4.element-bs.value ∷ drop 1 bs = drop_next bs 0 w4.element-bs.is in
+              let d1 : drop 1 bs ≡ w4.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w4.element-bs-2.is in
+              let d2 : drop 2 bs ≡ w4.element-bs-3.value ∷ drop 3 bs = drop_next bs 2 w4.element-bs-3.is in
+              let d3 : drop 3 bs ≡ w4.element-bs-4.value ∷ drop 4 bs = drop_next bs 3 w4.element-bs-4.is in
+              let d4 : drop 4 bs ≡ [] = drop_nil_of_len bs 4 (grind only (w4.in_4.is, known.len.ensures.value)) in
+              let eq : bs ≡ [ w4.element-bs.value, w4.element-bs-2.value, w4.element-bs-3.value, w4.element-bs-4.value ] = grind only (d0, d1, d2, d3, d4) in
+              rw eq (omega (w4.value-is, w4.ranges-bs.value, w4.ranges-bs-2.value, w4.ranges-bs-3.value, w4.ranges-bs-4.value))
+          | inr r4 ↦ elim r4 [
+              inl w5 ↦
+                let d0 : bs ≡ w5.element-bs.value ∷ drop 1 bs = drop_next bs 0 w5.element-bs.is in
+                let d1 : drop 1 bs ≡ w5.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w5.element-bs-2.is in
+                let d2 : drop 2 bs ≡ w5.element-bs-3.value ∷ drop 3 bs = drop_next bs 2 w5.element-bs-3.is in
+                let d3 : drop 3 bs ≡ w5.element-bs-4.value ∷ drop 4 bs = drop_next bs 3 w5.element-bs-4.is in
+                let d4 : drop 4 bs ≡ w5.element-bs-5.value ∷ drop 5 bs = drop_next bs 4 w5.element-bs-5.is in
+                let d5 : drop 5 bs ≡ [] = drop_nil_of_len bs 5 (grind only (w5.in_5.is, known.len.ensures.value)) in
+                let eq : bs ≡ [ w5.element-bs.value, w5.element-bs-2.value, w5.element-bs-3.value, w5.element-bs-4.value, w5.element-bs-5.value ] = grind only (d0, d1, d2, d3, d4, d5) in
+                rw eq (omega (w5.value-is, w5.ranges-bs.value, w5.ranges-bs-2.value, w5.ranges-bs-3.value, w5.ranges-bs-4.value, w5.ranges-bs-5.value))
+            | inr r5 ↦ elim r5 [
+                inl w6 ↦
+                  let d0 : bs ≡ w6.element-bs.value ∷ drop 1 bs = drop_next bs 0 w6.element-bs.is in
+                  let d1 : drop 1 bs ≡ w6.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w6.element-bs-2.is in
+                  let d2 : drop 2 bs ≡ w6.element-bs-3.value ∷ drop 3 bs = drop_next bs 2 w6.element-bs-3.is in
+                  let d3 : drop 3 bs ≡ w6.element-bs-4.value ∷ drop 4 bs = drop_next bs 3 w6.element-bs-4.is in
+                  let d4 : drop 4 bs ≡ w6.element-bs-5.value ∷ drop 5 bs = drop_next bs 4 w6.element-bs-5.is in
+                  let d5 : drop 5 bs ≡ w6.element-bs-6.value ∷ drop 6 bs = drop_next bs 5 w6.element-bs-6.is in
+                  let d6 : drop 6 bs ≡ [] = drop_nil_of_len bs 6 (grind only (w6.in_6.is, known.len.ensures.value)) in
+                  let eq : bs ≡ [ w6.element-bs.value, w6.element-bs-2.value, w6.element-bs-3.value, w6.element-bs-4.value, w6.element-bs-5.value, w6.element-bs-6.value ] = grind only (d0, d1, d2, d3, d4, d5, d6) in
+                  rw eq (omega (w6.value-is, w6.ranges-bs.value, w6.ranges-bs-2.value, w6.ranges-bs-3.value, w6.ranges-bs-4.value, w6.ranges-bs-5.value, w6.ranges-bs-6.value))
+              | inr r6 ↦ elim r6 [
+                  inl w7 ↦
+                    let d0 : bs ≡ w7.element-bs.value ∷ drop 1 bs = drop_next bs 0 w7.element-bs.is in
+                    let d1 : drop 1 bs ≡ w7.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w7.element-bs-2.is in
+                    let d2 : drop 2 bs ≡ w7.element-bs-3.value ∷ drop 3 bs = drop_next bs 2 w7.element-bs-3.is in
+                    let d3 : drop 3 bs ≡ w7.element-bs-4.value ∷ drop 4 bs = drop_next bs 3 w7.element-bs-4.is in
+                    let d4 : drop 4 bs ≡ w7.element-bs-5.value ∷ drop 5 bs = drop_next bs 4 w7.element-bs-5.is in
+                    let d5 : drop 5 bs ≡ w7.element-bs-6.value ∷ drop 6 bs = drop_next bs 5 w7.element-bs-6.is in
+                    let d6 : drop 6 bs ≡ w7.element-bs-7.value ∷ drop 7 bs = drop_next bs 6 w7.element-bs-7.is in
+                    let d7 : drop 7 bs ≡ [] = drop_nil_of_len bs 7 (grind only (w7.in_7.is, known.len.ensures.value)) in
+                    let eq : bs ≡ [ w7.element-bs.value, w7.element-bs-2.value, w7.element-bs-3.value, w7.element-bs-4.value, w7.element-bs-5.value, w7.element-bs-6.value, w7.element-bs-7.value ] = grind only (d0, d1, d2, d3, d4, d5, d6, d7) in
+                    rw eq (omega (w7.value-is, w7.ranges-bs.value, w7.ranges-bs-2.value, w7.ranges-bs-3.value, w7.ranges-bs-4.value, w7.ranges-bs-5.value, w7.ranges-bs-6.value, w7.ranges-bs-7.value))
+                | inr w8 ↦
+                    let len8 : length bs ≡ 8 = grind only (w8.in_default.is, known.len.ensures.value, known.requires) in
+                    let d0 : bs ≡ w8.element-bs.value ∷ drop 1 bs = drop_next bs 0 w8.element-bs.is in
+                    let d1 : drop 1 bs ≡ w8.element-bs-2.value ∷ drop 2 bs = drop_next bs 1 w8.element-bs-2.is in
+                    let d2 : drop 2 bs ≡ w8.element-bs-3.value ∷ drop 3 bs = drop_next bs 2 w8.element-bs-3.is in
+                    let d3 : drop 3 bs ≡ w8.element-bs-4.value ∷ drop 4 bs = drop_next bs 3 w8.element-bs-4.is in
+                    let d4 : drop 4 bs ≡ w8.element-bs-5.value ∷ drop 5 bs = drop_next bs 4 w8.element-bs-5.is in
+                    let d5 : drop 5 bs ≡ w8.element-bs-6.value ∷ drop 6 bs = drop_next bs 5 w8.element-bs-6.is in
+                    let d6 : drop 6 bs ≡ w8.element-bs-7.value ∷ drop 7 bs = drop_next bs 6 w8.element-bs-7.is in
+                    let d7 : drop 7 bs ≡ w8.element-bs-8.value ∷ drop 8 bs = drop_next bs 7 w8.element-bs-8.is in
+                    let d8 : drop 8 bs ≡ [] = drop_nil_of_len bs 8 len8 in
+                    let eq : bs ≡ [ w8.element-bs.value, w8.element-bs-2.value, w8.element-bs-3.value, w8.element-bs-4.value, w8.element-bs-5.value, w8.element-bs-6.value, w8.element-bs-7.value, w8.element-bs-8.value ] = grind only (d0, d1, d2, d3, d4, d5, d6, d7, d8) in
+                    rw eq (omega (w8.value-is, w8.ranges-bs.value, w8.ranges-bs-2.value, w8.ranges-bs-3.value, w8.ranges-bs-4.value, w8.ranges-bs-5.value, w8.ranges-bs-6.value, w8.ranges-bs-7.value, w8.ranges-bs-8.value))
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    ]
+
+pub lookup_u64_range_opt-loop-l-preserved {𝓁} : lookup_u64_range_opt-loop-l-preserved-goal {𝓁}
+lookup_u64_range_opt-loop-l-preserved known =
+    let k_mid : get_or known.args.keys.now known.mid.result 0 ≡ known.element-keys.value =
+        grind (with_elements, get_elem?-eq-get_or, known.element-keys.is) in
+    elim known.if-k-key-else-k-key.branch [
+      inl way ↦
+        ( omega
+        , omega
+        , omega
+        , λ j j_lo j_lt.
+            let cases : (j < known.mid.result) ⊎ (j ≡ known.mid.result) = omega in
+            elim cases [
+              inl lt_m ↦
+                let mono : get_or known.args.keys.now j 0 < get_or known.args.keys.now known.mid.result 0 =
+                    known.requires.3 j known.mid.result j_lo lt_m omega in
+                omega (mono, k_mid, way.if-k-key-else-k-key.is)
+            | inr eq_m ↦
+                let eq_v : get_or known.args.keys.now j 0 ≡ known.element-keys.value = rw eq_m k_mid in
+                omega (eq_v, way.if-k-key-else-k-key.is)
+            ]
+        , λ j j_ge j_lt.
+            known.loop-l.invariant.4 j (omega (way.r-is, j_ge)) j_lt
+        )
+    | inr way ↦
+        ( omega
+        , omega
+        , omega
+        , λ j j_lo j_lt.
+            known.loop-l.invariant.3 j j_lo (omega (way.l-is, j_lt))
+        , λ j j_ge j_lt.
+            let cases : (j ≡ known.mid.result) ⊎ (known.mid.result < j) = omega in
+            elim cases [
+              inl eq_m ↦
+                let eq_v : get_or known.args.keys.now j 0 ≡ known.element-keys.value = rw eq_m k_mid in
+                omega (eq_v, way.if-k-key-else-k-key.is, known.if-k-key.is)
+            | inr gt_m ↦
+                let mono : get_or known.args.keys.now known.mid.result 0 < get_or known.args.keys.now j 0 =
+                    known.requires.3 known.mid.result j omega gt_m j_lt in
+                omega (mono, k_mid, way.if-k-key-else-k-key.is, known.if-k-key.is)
+            ]
+        )
+    ]
